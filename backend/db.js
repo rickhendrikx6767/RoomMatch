@@ -1,8 +1,33 @@
 const { Pool } = require('pg');
 
+if (!process.env.DATABASE_URL) {
+  console.error('ERROR: DATABASE_URL environment variable is not set!');
+  process.exit(1);
+}
+
+// Fix common issue: encode special characters in password
+function fixDatabaseUrl(url) {
+  try {
+    // Test if URL is already valid
+    new URL(url);
+    return url;
+  } catch {
+    // Try to fix by encoding the password portion
+    const match = url.match(/^(postgresql:\/\/[^:]+:)(.+)(@.+)$/);
+    if (match) {
+      const encoded = encodeURIComponent(match[2]);
+      return match[1] + encoded + match[3];
+    }
+    return url;
+  }
+}
+
+const dbUrl = fixDatabaseUrl(process.env.DATABASE_URL);
+console.log('Connecting to DB host:', dbUrl.replace(/:[^@]+@/, ':***@'));
+
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+  connectionString: dbUrl,
+  ssl: { rejectUnauthorized: false },
 });
 
 const SCHEMA = `
